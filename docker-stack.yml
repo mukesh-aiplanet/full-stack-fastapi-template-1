@@ -1,0 +1,191 @@
+name: full-stack-fastapi-template
+services:
+  adminer:
+    depends_on:
+      db:
+        condition: service_started
+        required: true
+    environment:
+      ADMINER_DESIGN: pepa-linha-dark
+    image: adminer
+    labels:
+      traefik.constraint-label: traefik-public
+      traefik.docker.network: traefik-public
+      traefik.enable: "true"
+      traefik.http.routers.localhost-adminer-http.entrypoints: http
+      traefik.http.routers.localhost-adminer-http.middlewares: https-redirect
+      traefik.http.routers.localhost-adminer-http.rule: Host(`adminer.localhost`)
+      traefik.http.routers.localhost-adminer-https.entrypoints: https
+      traefik.http.routers.localhost-adminer-https.rule: Host(`adminer.localhost`)
+      traefik.http.routers.localhost-adminer-https.tls: "true"
+      traefik.http.routers.localhost-adminer-https.tls.certresolver: le
+      traefik.http.services.localhost-adminer.loadbalancer.server.port: "8080"
+    networks:
+      default: null
+      traefik-public: null
+    restart: always
+  backend:
+    build:
+      context: /workspaces/full-stack-fastapi-template/backend
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_started
+        required: true
+      prestart:
+        condition: service_started
+        required: true
+    environment:
+      BACKEND_CORS_ORIGINS: '["https://dashboard.localhost"]'
+      DOCKER_IMAGE_BACKEND: localhost-backend
+      DOCKER_IMAGE_FRONTEND: localhost-frontend
+      DOMAIN: localhost
+      EMAILS_FROM_EMAIL: ""
+      ENVIRONMENT: production
+      FIRST_SUPERUSER: admin@example.com
+      FIRST_SUPERUSER_PASSWORD: qf6f4n_hH_gQ4haRJkJiBy7V5lOTDEHmTOoQXIbUew0
+      FRONTEND_HOST: https://dashboard.localhost
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: changethis
+      POSTGRES_PORT: "5432"
+      POSTGRES_SERVER: db
+      POSTGRES_USER: postgres
+      SECRET_KEY: changethis
+      SENTRY_DSN: ""
+      SMTP_HOST: ""
+      SMTP_PASSWORD: ""
+      SMTP_USER: ""
+      STACK_NAME: localhost
+      TAG: latest
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:8000/api/v1/utils/health-check/
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: localhost-backend:latest
+    labels:
+      traefik.constraint-label: traefik-public
+      traefik.docker.network: traefik-public
+      traefik.enable: "true"
+      traefik.http.routers.localhost-backend-http.entrypoints: http
+      traefik.http.routers.localhost-backend-http.middlewares: https-redirect
+      traefik.http.routers.localhost-backend-http.rule: Host(`api.localhost`)
+      traefik.http.routers.localhost-backend-https.entrypoints: https
+      traefik.http.routers.localhost-backend-https.rule: Host(`api.localhost`)
+      traefik.http.routers.localhost-backend-https.tls: "true"
+      traefik.http.routers.localhost-backend-https.tls.certresolver: le
+      traefik.http.services.localhost-backend.loadbalancer.server.port: "8000"
+    networks:
+      default: null
+      traefik-public: null
+    restart: always
+  db:
+    environment:
+      BACKEND_CORS_ORIGINS: '["https://dashboard.localhost"]'
+      DOCKER_IMAGE_BACKEND: localhost-backend
+      DOCKER_IMAGE_FRONTEND: localhost-frontend
+      DOMAIN: localhost
+      ENVIRONMENT: production
+      FIRST_SUPERUSER: admin@example.com
+      FIRST_SUPERUSER_PASSWORD: qf6f4n_hH_gQ4haRJkJiBy7V5lOTDEHmTOoQXIbUew0
+      FRONTEND_HOST: https://dashboard.localhost
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: changethis
+      POSTGRES_PORT: "5432"
+      POSTGRES_SERVER: db
+      POSTGRES_USER: postgres
+      SECRET_KEY: changethis
+      STACK_NAME: localhost
+      TAG: latest
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres -d app
+      timeout: 10s
+      interval: 10s
+      retries: 5
+      start_period: 30s
+    image: postgres:12
+    networks:
+      default: null
+    restart: always
+    volumes:
+      - type: volume
+        source: app-db-data
+        target: /var/lib/postgresql/data/pgdata
+        volume: {}
+  frontend:
+    build:
+      context: /workspaces/full-stack-fastapi-template/frontend
+      dockerfile: Dockerfile
+      args:
+        NODE_ENV: production
+        VITE_API_URL: https://api.localhost
+    image: localhost-frontend:latest
+    labels:
+      traefik.constraint-label: traefik-public
+      traefik.docker.network: traefik-public
+      traefik.enable: "true"
+      traefik.http.routers.localhost-frontend-http.entrypoints: http
+      traefik.http.routers.localhost-frontend-http.middlewares: https-redirect
+      traefik.http.routers.localhost-frontend-http.rule: Host(`dashboard.localhost`)
+      traefik.http.routers.localhost-frontend-https.entrypoints: https
+      traefik.http.routers.localhost-frontend-https.rule: Host(`dashboard.localhost`)
+      traefik.http.routers.localhost-frontend-https.tls: "true"
+      traefik.http.routers.localhost-frontend-https.tls.certresolver: le
+      traefik.http.services.localhost-frontend.loadbalancer.server.port: "80"
+    networks:
+      default: null
+      traefik-public: null
+    restart: always
+  prestart:
+    build:
+      context: /workspaces/full-stack-fastapi-template/backend
+      dockerfile: Dockerfile
+    command:
+      - bash
+      - scripts/prestart.sh
+    depends_on:
+      db:
+        condition: service_started
+        required: true
+    environment:
+      BACKEND_CORS_ORIGINS: '["https://dashboard.localhost"]'
+      DOCKER_IMAGE_BACKEND: localhost-backend
+      DOCKER_IMAGE_FRONTEND: localhost-frontend
+      DOMAIN: localhost
+      EMAILS_FROM_EMAIL: ""
+      ENVIRONMENT: production
+      FIRST_SUPERUSER: admin@example.com
+      FIRST_SUPERUSER_PASSWORD: qf6f4n_hH_gQ4haRJkJiBy7V5lOTDEHmTOoQXIbUew0
+      FRONTEND_HOST: https://dashboard.localhost
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: changethis
+      POSTGRES_PORT: "5432"
+      POSTGRES_SERVER: db
+      POSTGRES_USER: postgres
+      SECRET_KEY: changethis
+      SENTRY_DSN: ""
+      SMTP_HOST: ""
+      SMTP_PASSWORD: ""
+      SMTP_USER: ""
+      STACK_NAME: localhost
+      TAG: latest
+    image: localhost-backend:latest
+    networks:
+      default: null
+      traefik-public: null
+networks:
+  default:
+    name: full-stack-fastapi-template_default
+  traefik-public:
+    name: traefik-public
+    external: true
+volumes:
+  app-db-data:
+    name: full-stack-fastapi-template_app-db-data
